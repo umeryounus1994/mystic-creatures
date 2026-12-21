@@ -5,6 +5,7 @@ const multerS3 = require("multer-s3");
 const path = require("path");
 const { slugify } = require("../src/v1/utils/slug");
 const { MAX_UPLOAD_BYTES } = require("./handleUploadError");
+const { questFileFilter } = require("../helpers/mcu12Media");
 const {
   BUCKET,
   fieldSuffixMap,
@@ -17,6 +18,7 @@ function getQuestSlugFromRequest(req) {
 }
 
 module.exports = multer({
+  fileFilter: questFileFilter,
   limits: {
     fileSize: MAX_UPLOAD_BYTES,
   },

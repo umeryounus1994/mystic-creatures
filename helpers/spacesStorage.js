@@ -9,6 +9,7 @@ const PRESIGNED_URL_EXPIRES_SECONDS = 600;
 const fieldSuffixMap = {
   quest_file: "",
   reward: "_reward",
+  reward_preview: "_reward_preview",
   option1: "_option1",
   option2: "_option2",
   option3: "_option3",

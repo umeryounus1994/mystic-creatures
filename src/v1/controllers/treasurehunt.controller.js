@@ -17,6 +17,14 @@ const {
   normalizeDefaultImage,
   normalizePriceLevel,
 } = require("../../../helpers/mcu10Constants");
+const {
+  rewardPreviewFromReq,
+  rewardTitleFromReq,
+} = require("../../../helpers/mcu12RewardFields");
+const {
+  assertUploadedStationImages,
+  imageRuleError,
+} = require("../../../helpers/mcu12ImageRules");
 
 
 const createTreasureHuntAdmin = async (req, res, next) => {
@@ -36,6 +44,11 @@ const createTreasureHuntAdmin = async (req, res, next) => {
         res,
         "Invalid Data"
       );
+    }
+    try {
+      await assertUploadedStationImages(req);
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
     }
     var location = { type: 'Point', coordinates: [req.body?.hunt_latitude, req.body?.hunt_longitude] };
     const isPremium =
@@ -59,6 +72,8 @@ const createTreasureHuntAdmin = async (req, res, next) => {
       default_image: normalizeDefaultImage(req.body?.default_image),
       price_level: isPremium ? normalizePriceLevel(req.body?.price_level) : undefined,
       reward_file: req.files['reward'] ? req.files['reward'][0].location : "",
+      reward_title: rewardTitleFromReq(req),
+      reward_preview: rewardPreviewFromReq(req),
       created_by : req.user.id
     };
     if (req.files?.treasure_hunt_image?.[0]?.location) {
@@ -131,6 +146,12 @@ const updateTreasureHuntAdmin = async (req, res, next) => {
         "Invalid Data"
       );
     }
+    try {
+      await assertUploadedStationImages(req);
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
+    }
+    const existingHunt = await TreasureHuntModel.findById(req.params.id);
     var location = { type: 'Point', coordinates: [req.body?.hunt_latitude, req.body?.hunt_longitude] };
     const isPremiumUpdate =
       req.body?.premium_hunt === true ||
@@ -148,6 +169,8 @@ const updateTreasureHuntAdmin = async (req, res, next) => {
       premium_hunt: req.body?.premium_hunt,
       hunt_package: req.body?.hunt_package != "null" ? req.body?.hunt_package : undefined,
       reward_file: req.files['reward'] ? req.files['reward'][0].location : req.body.reward_file,
+      reward_title: rewardTitleFromReq(req, existingHunt?.reward_title || ""),
+      reward_preview: rewardPreviewFromReq(req, existingHunt?.reward_preview || ""),
       qr_code: req.body?.qr_code,
       have_qr: req.body?.have_qr,
       language: normalizeLanguage(req.body?.language),

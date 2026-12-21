@@ -94,6 +94,11 @@ router.post(
   checkAuthOrigins,
   questController.addQuestToGroup
 );
+router.post(
+  "/updateQuestPosition",
+  checkAuthOrigins,
+  questController.updateQuestPosition
+);
 router.get("/purchase_quest_group/:qr_code", checkUserAuth, questController.purchaseQuestGroup);
 router.post("/purchase_quest_group", checkUserAuth, questController.purchaseQuestGroup);
 router.get("/purchase_status/:id", checkUserAuth, questController.getQuestGroupPurchaseStatus);
