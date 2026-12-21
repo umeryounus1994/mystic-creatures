@@ -7,12 +7,18 @@ const questSchema = new mongoose.Schema(
     {
         quest_question: { type: String },
         quest_title: { type: String },
+        /** MCU-13: optional short description for start screen / landing */
+        description: { type: String, default: "", maxlength: 200 },
+        /** MCU-13: station order inside a quest group (1, 2, 3…) */
+        position: { type: Number, default: null },
         qr_code: { type: String },
         quest_password: { type: String },
         no_of_xp: { type: Number, default: 0 },
         no_of_crypes: { type: Number, default: 0 },
         level_increase: { type: Number, default: 0 },
         reward_file: {type: String},
+        reward_title: { type: String, default: "" },
+        reward_preview: { type: String, default: "" },
         quest_image: {type: String},
         quest_type: {       
             type: String,

@@ -22,6 +22,8 @@ const missionSchema = new mongoose.Schema(
         no_of_crypes: { type: Number, default: 0 },
         level_increase: { type: Number, default: 0 },
         reward_file: {type: String},
+        reward_title: { type: String, default: "" },
+        reward_preview: { type: String, default: "" },
         mission_location: {
             type: pointSchema,
             required: true,

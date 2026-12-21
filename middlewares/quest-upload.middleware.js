@@ -3,6 +3,7 @@ const handleUploadError = require("./handleUploadError");
 
 const questUploadFields = [
   { name: "reward", maxCount: 1 },
+  { name: "reward_preview", maxCount: 1 },
   { name: "quest_file", maxCount: 1 },
   { name: "option1", maxCount: 1 },
   { name: "option2", maxCount: 1 },
@@ -37,6 +38,8 @@ module.exports = {
     mediaUpload.fields([
       { name: "reward", maxCount: 1 },
       { name: "reward_file", maxCount: 1 },
+      { name: "reward_preview", maxCount: 1 },
+      { name: "image", maxCount: 1 },
     ])
   ),
 };

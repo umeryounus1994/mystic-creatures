@@ -47,6 +47,10 @@ const userSchema = new mongoose.Schema(
     current_level: { type: Number, default: 1 },
     current_xp: { type: Number, default: 0 },  //XP required = 100 * (1.2^(currentLevel - 1))
     exploring_points: { type: Number, default: 0 },
+    /** MCU-12: Crypes balance (mission / hunt / quest / quest group rewards) */
+    crypes: { type: Number, default: 0 },
+    /** MCU-12: extra levels from content level_increase (v3). Unused by v1/v2. */
+    level_bonus: { type: Number, default: 0 },
     status: {
       type: String,
       enum: ["active", "blocked"],

@@ -153,6 +153,7 @@ const { connectDB } = require("./config/connectDB.config");
 const indexRouter = require("./src/v1/routes");
 const apiRouter = require("./src/v1/routes/api");
 const apiRouterV2 = require("./src/v2/routes/api");
+const apiRouterV3 = require("./src/v3/routes/api");
 const apiResponse = require("./helpers/apiResponse");
 const { initializeCronJobs } = require("./config/cronJobs.config");
 
@@ -161,10 +162,23 @@ connectDB();
 // Initialize cron jobs after database connection
 initializeCronJobs();
 
+const {
+  renderQuestLanding,
+  questLandingJson,
+  assetLinks,
+  appleAppSiteAssociation,
+} = require("./helpers/mcu13Landing");
+app.get("/.well-known/assetlinks.json", assetLinks);
+app.get("/.well-known/apple-app-site-association", appleAppSiteAssociation);
+app.get("/z/:id", renderQuestLanding);
+app.get("/public/quest-landing/:id", questLandingJson);
+
 app.use("/", indexRouter);
 app.use("/api/v1/", apiRouter);
 /** MCU-10 Treasure Hunt / Map Hunt — new clients only; v1 unchanged */
 app.use("/api/v2/", apiRouterV2);
+/** MCU-11/12/13 — behavioural changes that must not disturb v1/v2 */
+app.use("/api/v3/", apiRouterV3);
 
 
 

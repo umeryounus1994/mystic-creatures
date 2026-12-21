@@ -24,6 +24,8 @@ const treasureSchema = new mongoose.Schema(
         qr_code: { type: String },
         hunt_package: {type: String, enum: ["Bronze","Silver", "Gold"], required: false, default: undefined},
         reward_file: {type: String},
+        reward_title: { type: String, default: "" },
+        reward_preview: { type: String, default: "" },
         mythica_ID: { 
             type: String,
             type: mongoose.Schema.Types.ObjectId, ref: 'Creature' 

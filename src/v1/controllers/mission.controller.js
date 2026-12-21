@@ -15,6 +15,14 @@ const {
   normalizeLanguage,
   normalizeDefaultImage,
 } = require("../../../helpers/mcu10Constants");
+const {
+  rewardPreviewFromReq,
+  rewardTitleFromReq,
+} = require("../../../helpers/mcu12RewardFields");
+const {
+  assertUploadedStationImages,
+  imageRuleError,
+} = require("../../../helpers/mcu12ImageRules");
 
 
 const createMissionAdmin = async (req, res, next) => {
@@ -28,6 +36,11 @@ const createMissionAdmin = async (req, res, next) => {
     }
     let questions = JSON.parse(req.body.questions);
 
+    try {
+      await assertUploadedStationImages(req);
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
+    }
 
     var location = { type: 'Point', coordinates: [req.body?.mission_latitude, req.body?.mission_longitude] };
     var missiondata = {
@@ -40,6 +53,8 @@ const createMissionAdmin = async (req, res, next) => {
       mission_end_date: req.body?.mission_end_date,
       mission_location: location,
       reward_file: req.files['reward'] ? req.files['reward'][0].location : "",
+      reward_title: rewardTitleFromReq(req),
+      reward_preview: rewardPreviewFromReq(req),
       language: normalizeLanguage(req.body?.language),
       default_image: normalizeDefaultImage(req.body?.default_image),
       created_by: req.user.id
@@ -116,6 +131,13 @@ const updateMissionAdmin = async (req, res, next) => {
       );
     }
    
+    try {
+      await assertUploadedStationImages(req);
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
+    }
+    const existingMission = await MissionModel.findById(req.params.id);
+
     var location = { type: 'Point', coordinates: [req.body?.mission_latitude, req.body?.mission_longitude] };
     var missiondata = {
       mission_title: req.body?.mission_title,
@@ -127,6 +149,8 @@ const updateMissionAdmin = async (req, res, next) => {
       mission_end_date: req.body?.mission_end_date,
       mission_location: location,
       reward_file: req.files['reward'] ? req.files['reward'][0].location : req.body.rewardFile,
+      reward_title: rewardTitleFromReq(req, existingMission?.reward_title || ""),
+      reward_preview: rewardPreviewFromReq(req, existingMission?.reward_preview || ""),
       language: normalizeLanguage(req.body?.language),
       default_image: normalizeDefaultImage(req.body?.default_image),
     };

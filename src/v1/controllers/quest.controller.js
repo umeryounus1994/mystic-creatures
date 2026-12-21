@@ -30,6 +30,15 @@ const {
 } = require("../../../helpers/spacesStorage");
 const { resolveQuestMediaUrl } = require("../../../helpers/questMedia");
 const {
+  rewardTitleFromReq,
+} = require("../../../helpers/mcu12RewardFields");
+const {
+  assertMinWidthUrl,
+  assertUploadedStationImages,
+  assertGroupImageUrl,
+  imageRuleError,
+} = require("../../../helpers/mcu12ImageRules");
+const {
   purchaseExpiry,
   getValidQuestGroupPurchase,
   groupPayload,
@@ -100,6 +109,20 @@ function parseQuestQrCodeInput(qrCodeInput) {
   };
 }
 
+function questionsFromBody(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      return [];
+    }
+  }
+  return [];
+}
+
 function parseHasMystic(value, mythicaId) {
   if (value === undefined || value === null || value === "") {
     // Default: mystic required only when a creature is linked
@@ -165,7 +188,26 @@ const createQuest = async (req, res, next) => {
     }
     
     itemDetails.reward_file = resolveQuestMediaUrl(req, "reward", "reward_file_url");
+    itemDetails.reward_preview = resolveQuestMediaUrl(
+      req,
+      "reward_preview",
+      "reward_preview_url"
+    );
+    itemDetails.reward_title = rewardTitleFromReq(req);
     itemDetails.quest_image = resolveQuestMediaUrl(req, "quest_file", "quest_image_url");
+    try {
+      await assertUploadedStationImages(req);
+      if (itemDetails.quest_image) {
+        await assertMinWidthUrl(itemDetails.quest_image);
+      }
+      for (const question of questionsFromBody(req.body.questions)) {
+        if (question?.answer_image) {
+          await assertMinWidthUrl(question.answer_image);
+        }
+      }
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
+    }
 
     if (["image", "video"].includes(itemDetails.quest_type) && !itemDetails.quest_image) {
       return apiResponse.ErrorResponse(
@@ -288,12 +330,46 @@ const updateQuestData = async (req, res, next) => {
       "reward_file_url",
       existingQuest.reward_file || ""
     );
+    itemDetails.reward_preview = resolveQuestMediaUrl(
+      req,
+      "reward_preview",
+      "reward_preview_url",
+      existingQuest.reward_preview || ""
+    );
+    itemDetails.reward_title = rewardTitleFromReq(
+      req,
+      existingQuest.reward_title || ""
+    );
     itemDetails.quest_image = resolveQuestMediaUrl(
       req,
       "quest_file",
       "quest_image_url",
       existingQuest.quest_image || ""
     );
+    try {
+      await assertUploadedStationImages(req);
+      const newQuestImage =
+        req.files?.quest_file?.[0]?.location || req.body?.quest_image_url;
+      if (newQuestImage) {
+        await assertMinWidthUrl(newQuestImage);
+      }
+      const existingQuizzes = await QuestQuizModel.find({
+        quest_id: req.params.id,
+      }).select("answer_image");
+      const existingImages = new Set(
+        existingQuizzes.map((q) => q.answer_image).filter(Boolean)
+      );
+      for (const question of questionsFromBody(req.body.questions)) {
+        if (
+          question?.answer_image &&
+          !existingImages.has(question.answer_image)
+        ) {
+          await assertMinWidthUrl(question.answer_image);
+        }
+      }
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
+    }
 
     const questType = itemDetails.quest_type || existingQuest.quest_type;
     if (["image", "video"].includes(questType) && !itemDetails.quest_image) {
@@ -1075,9 +1151,15 @@ const top10Players = async (req, res, next) => {
   }
 };
 
+const GROUP_PRICE_LEVELS = ["Free", "1.99", "2.99", "4.99", "6.99", "9.99"];
+
+function normalizeGroupPriceLevel(value) {
+  const key = String(value || "Free").trim();
+  return GROUP_PRICE_LEVELS.includes(key) ? key : null;
+}
+
 const createQuestGroup = async (req, res, next) => {
   try {
-    const { ...itemDetails } = req.body;
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return apiResponse.ErrorResponse(
@@ -1085,7 +1167,42 @@ const createQuestGroup = async (req, res, next) => {
         "Invalid Data"
       );
     }
-    itemDetails.reward_file = req.files['reward'] ? req.files['reward'][0].location : ""
+    const priceLevel = normalizeGroupPriceLevel(req.body.price_level);
+    if (!priceLevel) {
+      return apiResponse.ErrorResponse(res, "Invalid price_level");
+    }
+    const imageFile = req.files?.image?.[0];
+    if (!imageFile?.location) {
+      return apiResponse.ErrorResponse(res, "Group image is required");
+    }
+    if (imageFile.size && imageFile.size > 2 * 1024 * 1024) {
+      return apiResponse.ErrorResponse(res, "Group image must be at most 2 MB");
+    }
+    try {
+      await assertGroupImageUrl(imageFile.location);
+    } catch (ruleErr) {
+      return imageRuleError(res, apiResponse, ruleErr);
+    }
+    const description = String(req.body.description || "").slice(0, 200);
+    const itemDetails = {
+      quest_group_name: req.body.quest_group_name,
+      no_of_crypes: req.body.no_of_crypes,
+      group_package: ["Bronze", "Silver", "Gold"].includes(req.body.group_package)
+        ? req.body.group_package
+        : "Bronze",
+      qr_code: req.body.qr_code,
+      price_level: priceLevel,
+      description,
+      image: imageFile.location,
+      reward_file: req.files["reward"] ? req.files["reward"][0].location : "",
+      reward_title: rewardTitleFromReq(req),
+      reward_preview: resolveQuestMediaUrl(
+        req,
+        "reward_preview",
+        "reward_preview_url"
+      ),
+      level_increase: parseInt(req.body.level_increase, 10) || 0,
+    };
     if (!itemDetails.qr_code) {
       itemDetails.qr_code = generateQuestGroupPaymentQr();
     }
@@ -1143,9 +1260,17 @@ const addQuestToGroup = async (req, res, next) => {
         "Quest already added in a group"
       );
     }
+    let position = parseInt(req.body.position, 10);
+    if (!Number.isFinite(position) || position < 1) {
+      const existingCount = await QuestModel.countDocuments({
+        quest_group_id: new ObjectId(quest_group_id),
+        status: "active",
+      });
+      position = existingCount + 1;
+    }
     const updatedGroup = await QuestModel.findByIdAndUpdate(
       quest_id,
-      {quest_group_id: quest_group_id},
+      { quest_group_id: quest_group_id, position },
       {
         new: true,
       }
@@ -1161,6 +1286,29 @@ const addQuestToGroup = async (req, res, next) => {
         res,
         "Quest Added to Group"
       );
+  } catch (err) {
+    logger.error(err);
+    next(err);
+  }
+};
+
+const updateQuestPosition = async (req, res, next) => {
+  try {
+    const questId = req.body.quest_id;
+    const position = parseInt(req.body.position, 10);
+    if (!questId || !ObjectId.isValid(questId) || !Number.isFinite(position) || position < 1) {
+      return apiResponse.ErrorResponse(res, "quest_id and position are required");
+    }
+    const quest = await QuestModel.findById(questId);
+    if (!quest || !quest.quest_group_id) {
+      return apiResponse.ErrorResponse(res, "Quest is not assigned to a group");
+    }
+    quest.position = position;
+    await quest.save();
+    return apiResponse.successResponseWithData(res, "Position updated", {
+      quest_id: quest._id,
+      position: quest.position,
+    });
   } catch (err) {
     logger.error(err);
     next(err);
@@ -1191,9 +1339,43 @@ const editQuestGroup = async (req, res, next) => {
     if (req.body.qr_code) {
       update.qr_code = req.body.qr_code;
     }
+    if (req.body.description !== undefined) {
+      update.description = String(req.body.description || "").slice(0, 200);
+    }
+    if (req.body.price_level !== undefined) {
+      const priceLevel = normalizeGroupPriceLevel(req.body.price_level);
+      if (!priceLevel) {
+        return apiResponse.ErrorResponse(res, "Invalid price_level");
+      }
+      update.price_level = priceLevel;
+    }
     const uploadedReward = req.files?.reward?.[0] || req.files?.reward_file?.[0];
     if (uploadedReward?.location) {
       update.reward_file = uploadedReward.location;
+    }
+    if (req.body.reward_title !== undefined) {
+      update.reward_title = rewardTitleFromReq(req);
+    }
+    const uploadedPreview = req.files?.reward_preview?.[0];
+    if (uploadedPreview?.location) {
+      update.reward_preview = uploadedPreview.location;
+    } else if (req.body.reward_preview_url) {
+      update.reward_preview = String(req.body.reward_preview_url);
+    }
+    if (req.body.level_increase !== undefined) {
+      update.level_increase = parseInt(req.body.level_increase, 10) || 0;
+    }
+    const uploadedImage = req.files?.image?.[0];
+    if (uploadedImage?.location) {
+      if (uploadedImage.size && uploadedImage.size > 2 * 1024 * 1024) {
+        return apiResponse.ErrorResponse(res, "Group image must be at most 2 MB");
+      }
+      try {
+        await assertGroupImageUrl(uploadedImage.location);
+      } catch (ruleErr) {
+        return imageRuleError(res, apiResponse, ruleErr);
+      }
+      update.image = uploadedImage.location;
     }
 
     const updated = await QuestGroupModel.findByIdAndUpdate(id, update, {
@@ -1416,7 +1598,7 @@ const getQuestsByGroupId = async (req, res, next) => {
       quest_group_id: new ObjectId(questGroupId),
       status: "active",
     })
-      .sort({ created_at: -1 })
+      .sort({ position: 1, created_at: 1 })
       .populate([
         { path: "mythica_ID" },
         { path: "quest_group_id", select: { quest_group_name: 1, group_package: 1, qr_code: 1 } },
@@ -1609,6 +1791,29 @@ const getPresignedUploadUrl = async (req, res, next) => {
       return apiResponse.ErrorResponse(res, "Invalid field_type");
     }
 
+    const lowerName = String(file_name).toLowerCase();
+    const lowerType = String(content_type || "").toLowerCase();
+    const isPdf = lowerName.endsWith(".pdf") || lowerType === "application/pdf";
+    const isJpgPng =
+      /\.(jpe?g|png)$/.test(lowerName) ||
+      ["image/jpeg", "image/jpg", "image/png"].includes(lowerType);
+    const isMp4 = lowerName.endsWith(".mp4") || lowerType === "video/mp4";
+    if (field_type === "reward" && !isPdf) {
+      return apiResponse.ErrorResponse(res, "Reward file must be a PDF");
+    }
+    if (field_type === "reward_preview" && !isJpgPng) {
+      return apiResponse.ErrorResponse(res, "Reward preview must be JPG or PNG");
+    }
+    if (String(field_type).startsWith("option") && !isJpgPng) {
+      return apiResponse.ErrorResponse(res, "Answer picture must be JPG or PNG");
+    }
+    if (field_type === "quest_file" && !isJpgPng && !isMp4) {
+      return apiResponse.ErrorResponse(
+        res,
+        "Quest file must be JPG, PNG or MP4"
+      );
+    }
+
     const key = buildQuestFileKey({
       questTitle: quest_title,
       fieldType: field_type,
@@ -1746,6 +1951,7 @@ module.exports = {
   getQuestGroupById,
   getAllQuestGroups,
   addQuestToGroup,
+  updateQuestPosition,
   purchaseQuestGroup,
   getQuestGroupPurchaseStatus,
   getQuestGroupPurchases,

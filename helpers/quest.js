@@ -8,6 +8,8 @@ const {
     enrichQuestQuizWithFileNames,
 } = require("./questFileNames");
 const { getValidQuestGroupPurchase } = require("./questGroupPurchase");
+const { fileTypeFromUrl } = require("./mcu12Media");
+const { groupPriceLevel, groupStoreProductId } = require("./mcu13Quest");
 
 module.exports.getAllQuests = async function (data) {
     const promiseArr = [];
@@ -26,6 +28,9 @@ module.exports.getAllQuests = async function (data) {
                         quest_password: element?.quest_password ? element?.quest_password : "",
                         quest_image: element.quest_image,
                         quest_image_name: buildQuestFileDisplayName(questTitle, element.quest_image),
+                        file_type: fileTypeFromUrl(element.quest_image),
+                        description: element.description || "",
+                        position: element.position || null,
                         quest_type: element.quest_type,
                         no_of_xp: element.no_of_xp,
                         no_of_crypes: element.no_of_crypes,
@@ -48,7 +53,9 @@ module.exports.getAllQuests = async function (data) {
                                   'Unknown Creator'
                         } : null,
                         quest_group_id: element?.quest_group_id?._id || element?.quest_group_id || null,
-                        quest_group: element?.quest_group_id?.quest_group_name,
+                        quest_group:
+                          element?.quest_group_id?.quest_group_name ||
+                          (element?.quest_group_id ? "Grouped" : null),
                         group_package: element?.quest_group_id?.group_package || null,
                         status: element.status,
                         deleted: element.deleted,
@@ -144,6 +151,10 @@ module.exports.getAllQuestGroups = async function (data, options = {}) {
                         no_of_crypes : element.no_of_crypes,
                         reward_file: element.reward_file,
                         package: element.group_package,
+                        image: element.image || "",
+                        description: element.description || "",
+                        price_level: groupPriceLevel(element),
+                        store_product_id: groupStoreProductId(element),
                         status: element.status,
                         quests: hideUnpurchasedQuests && !valid ? [] : findQuests,
                         is_purchased: !!questPurchase,

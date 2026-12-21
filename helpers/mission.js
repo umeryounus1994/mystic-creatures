@@ -166,6 +166,8 @@ module.exports.getSingleMission = async function (data) {
         no_of_crypes: data.no_of_crypes,
         level_increase: data.level_increase,
         reward_file: data.reward_file,
+        reward_title: data.reward_title || "",
+        reward_preview: data.reward_preview || "",
         mythicaID: data?.mythica_ID?._id,
         location: data?.mission_location,
         mythica: data.mythica_ID?.creature_name,

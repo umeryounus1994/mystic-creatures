@@ -2,7 +2,7 @@ const express = require("express");
 
 const router = express.Router();
 const missionController = require("../controllers/mission.controller");
-const mediaUpload = require("../../../middlewares/upload-aws-image");
+const huntUpload = require("../../../middlewares/upload-hunt-mission");
 const { buildQuizUploadFields } = require("../../../helpers/quizUploadFields");
 const {
   checkAdminUserAuth,
@@ -24,7 +24,7 @@ router.post(
 router.post(
   "/createMissionAdmin",
   checkAdminUserAuth,
-  mediaUpload.fields(quizUploadFields),
+  huntUpload.fields(quizUploadFields),
   missionController.createMissionAdmin
 );
 
@@ -32,7 +32,7 @@ router.post(
 router.post(
   "/updateMissionAdmin/:id",
   checkAdminUserAuth,
-  mediaUpload.fields(quizUploadFields),
+  huntUpload.fields(quizUploadFields),
   missionController.updateMissionAdmin
 );
 

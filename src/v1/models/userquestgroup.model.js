@@ -14,6 +14,12 @@ const userQuestGroupSchema = new mongoose.Schema(
             type: String,
             type: mongoose.Schema.Types.ObjectId, ref: 'User'
         },
+        completed_quest_ids: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Quest",
+        }],
+        last_played_at: { type: Date, default: Date.now },
+        started_at: { type: Date, default: Date.now },
     },
     {
         timestamps: {

@@ -183,6 +183,8 @@ module.exports.getSingleHunt = async function (data, latitude, longitude) {
         premium_hunt: data?.premium_hunt,
         hunt_package: data?.hunt_package,
         reward_file: data?.reward_file,
+        reward_title: data?.reward_title || "",
+        reward_preview: data?.reward_preview || "",
         mythicaID: data?.mythica_ID?._id,
         location: data?.hunt_location,
         mythica: data.mythica_ID?.creature_name,

@@ -5,7 +5,7 @@ const treasureHuntController = require("../controllers/treasurehunt.controller")
 const {
   checkAdminUserAuth,
 } = require("../../../middlewares/authMiddlewareAdminPanel");
-const mediaUpload = require("../../../middlewares/upload-aws-image");
+const huntUpload = require("../../../middlewares/upload-hunt-mission");
 const { buildQuizUploadFields } = require("../../../helpers/quizUploadFields");
 const {
   checkUserAuth,
@@ -19,13 +19,13 @@ const quizUploadFields = buildQuizUploadFields(50);
 router.post(
   "/createTreasureHuntAdmin",
   checkAuthOrigins,
-  mediaUpload.fields(quizUploadFields),
+  huntUpload.fields(quizUploadFields),
   treasureHuntController.createTreasureHuntAdmin
 );
 router.post(
   "/updateTreasureHuntAdmin/:id",
   checkAuthOrigins,
-  mediaUpload.fields(quizUploadFields),
+  huntUpload.fields(quizUploadFields),
   treasureHuntController.updateTreasureHuntAdmin
 );
 router.post(
