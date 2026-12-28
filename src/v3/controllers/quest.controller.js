@@ -169,6 +169,8 @@ const scanQuestV3 = async (req, res, next) => {
       description: quest.description || "",
       picture: quest.quest_image || null,
       file_type: fileTypeFromUrl(quest.quest_image),
+      mythica_ID: quest.mythica_ID?.creature_id || null,
+      creature_name: quest.mythica_ID?.creature_name || null,
     });
   } catch (err) {
     logger.error(err);
@@ -192,7 +194,7 @@ const checkPasswordV3 = async (req, res, next) => {
       return apiResponse.notFoundResponse(res, "No quest found");
     }
     if (!passwordsMatch(quest.quest_password, password)) {
-      return apiResponse.ErrorResponse(res, "Incorrect password");
+      return apiResponse.badRequestResponse(res, "Incorrect password");
     }
     return apiResponse.successResponseWithData(res, "Password accepted", {
       quest_id: quest._id,
@@ -297,6 +299,9 @@ const unlockQuestV3 = async (req, res, next) => {
 const completeQuestV3 = async (req, res, next) => {
   try {
     const id = req.params.id;
+    if (!ObjectId.isValid(id)) {
+      return apiResponse.badRequestResponse(res, "Quest not found");
+    }
     const quest = await QuestModel.findOne({
       _id: new ObjectId(id),
       status: "active",
@@ -335,7 +340,12 @@ const completeQuestV3 = async (req, res, next) => {
         : Boolean(quest.mythica_ID);
 
     if (!alreadyDone) {
-      userQuest.submitted_answer = req.body.user_answer ?? null;
+      const rawAnswer = req.body.user_answer;
+      const answerText =
+        rawAnswer === undefined || rawAnswer === null
+          ? ""
+          : String(rawAnswer).trim();
+      userQuest.submitted_answer = answerText || null;
       userQuest.status = "claimed";
       await userQuest.save();
     }
@@ -359,6 +369,7 @@ const completeQuestV3 = async (req, res, next) => {
         content: quest,
         kind: "quest",
         awardMythica,
+        awardLevel: !isGrouped,
       });
       if (!isGrouped) {
         magicBook = await saveMagicBookPage({

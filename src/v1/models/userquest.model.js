@@ -20,7 +20,7 @@ const userQuestsSchema = new mongoose.Schema(
         },
         submitted_answer: {
             type: String,
-            type: mongoose.Schema.Types.ObjectId, ref: 'QuestQuiz'
+            default: null,
         }
     },
     {
