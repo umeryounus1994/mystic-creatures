@@ -23,6 +23,7 @@ function generateUniqueID() {
  * @param {object} opts.content - hunt / mission / quest / quest group doc
  * @param {"hunt"|"mission"|"quest"|"quest_group"} opts.kind
  * @param {boolean} [opts.awardMythica=true] - create collection entry when content has mythica_ID
+ * @param {boolean} [opts.awardLevel=true] - apply content.level_increase. Group stations pass false.
  * @returns {Promise<{xp:number,crypes:number,mythica_awarded:boolean,mythica_distinguisher:string|null,crypes_balance:number,transaction_id:string|null}>}
  */
 async function awardAdventureRewards({
@@ -30,10 +31,11 @@ async function awardAdventureRewards({
   content,
   kind,
   awardMythica = true,
+  awardLevel = true,
 }) {
   const xp = parseInt(content?.no_of_xp, 10) || 0;
   const crypes = parseInt(content?.no_of_crypes, 10) || 0;
-  const levelIncrease = parseInt(content?.level_increase, 10) || 0;
+  const levelIncrease = awardLevel ? parseInt(content?.level_increase, 10) || 0 : 0;
   const hasMythica = awardMythica && !!content?.mythica_ID;
 
   const txPayload = { user_id: userId };

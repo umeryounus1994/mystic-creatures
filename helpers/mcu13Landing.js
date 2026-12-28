@@ -11,7 +11,7 @@ const {
 function playStoreUrl(questId) {
   const base =
     process.env.ANDROID_PLAY_STORE_URL ||
-    "https://play.google.com/store/apps/details?id=com.usquaresolution.mysticalcreatures";
+    "https://play.google.com/store/apps/details?id=com.usquaresolutions.mysticalcreatures";
   const sep = base.includes("?") ? "&" : "?";
   return `${base}${sep}referrer=${encodeURIComponent(`quest_id=${questId}`)}`;
 }
@@ -19,7 +19,7 @@ function playStoreUrl(questId) {
 function appStoreUrl() {
   return (
     process.env.IOS_APP_STORE_URL ||
-    "https://apps.apple.com/app/id000000000"
+    "https://apps.apple.com/app/id6717614238"
   );
 }
 
@@ -61,7 +61,7 @@ async function loadQuestLandingData(id, de) {
       image = group.image || image;
       stations = groupQuests.length;
       kind = "quest_group";
-      kindLabel = de ? "Questgruppe" : "Quest group";
+      kindLabel = de ? "Zauberort-Abenteuer" : "Magic place adventure";
       if (isPaidGroup(group)) {
         priceLabel = `€ ${groupPriceLevel(group)}`;
       }
@@ -154,8 +154,11 @@ async function renderQuestLanding(req, res) {
 function assetLinks(req, res) {
   const pkg =
     process.env.ANDROID_PACKAGE_NAME ||
-    "com.usquaresolution.mysticalcreatures";
-  const fingerprints = String(process.env.ANDROID_SHA256 || "")
+    "com.usquaresolutions.mysticalcreatures";
+  const fingerprints = String(
+    process.env.ANDROID_SHA256 ||
+      "92:F8:AE:E1:86:D5:20:A6:58:CA:9B:01:44:F6:A3:A8:C3:72:A8:A5:61:73:4D:CD:9D:D9:B0:75:F6:D4:15:89,5D:E8:30:29:74:5A:4D:D7:0E:E8:03:57:3D:48:8F:F6:84:01:9A:56:EC:27:A7:5F:10:40:53:AF:4C:32:06:F8"
+  )
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -173,9 +176,9 @@ function assetLinks(req, res) {
 }
 
 function appleAppSiteAssociation(req, res) {
-  const team = process.env.APPLE_TEAM_ID || "TEAMID";
+  const team = process.env.APPLE_TEAM_ID || "AS6W66D5G6";
   const bundle =
-    process.env.APPLE_BUNDLE_ID || "com.usquaresolution.mysticalcreatures";
+    process.env.APPLE_BUNDLE_ID || "com.usquaresolutions.mysticalcreatures";
   res.set("Content-Type", "application/json");
   return res.json({
     applinks: {

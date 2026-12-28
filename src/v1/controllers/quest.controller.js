@@ -46,6 +46,7 @@ const {
   ensureUserQuestGroupProgress,
 } = require("../../../helpers/questGroupPurchase");
 const { sendEmail } = require("../../../utils/sendEmail");
+const { parseQuestScanInput } = require("../../../helpers/mcu13Quest");
 
 /** Build quiz rows: answer text is optional; image uploads always persist even without a matching questions[] entry. */
 function buildQuestQuizRowsFromQuestions(questions, files, questId) {
@@ -92,21 +93,44 @@ function parseQuestQrCodeInput(qrCodeInput) {
   if (!qrCodeInput || String(qrCodeInput).trim() === "") {
     return null;
   }
+  let questPassword = null;
+  let raw = qrCodeInput;
   try {
     const parsed = JSON.parse(qrCodeInput);
     if (parsed?.qr_code) {
-      return {
-        qr_code: String(parsed.qr_code).trim(),
-        quest_password: parsed.quest_password ?? null,
-      };
+      raw = parsed.qr_code;
+      questPassword = parsed.quest_password ?? null;
     }
   } catch (parseError) {
     // fall through to raw string
   }
+  const scan = parseQuestScanInput(raw);
+  if (!scan) return null;
   return {
-    qr_code: String(qrCodeInput).trim(),
-    quest_password: null,
+    qr_code: scan.qr_code || scan.quest_id,
+    quest_id: scan.quest_id,
+    quest_password: questPassword,
   };
+}
+
+async function findActiveQuestFromScan(parsedData, populateMythica) {
+  if (!parsedData) return null;
+  let quest = null;
+  if (parsedData.quest_id && ObjectId.isValid(parsedData.quest_id)) {
+    const query = QuestModel.findOne({
+      _id: new ObjectId(parsedData.quest_id),
+      status: "active",
+    });
+    quest = populateMythica ? await query.populate(populateMythica) : await query;
+  }
+  if (!quest && parsedData.qr_code) {
+    const query = QuestModel.findOne({
+      qr_code: parsedData.qr_code,
+      status: "active",
+    });
+    quest = populateMythica ? await query.populate(populateMythica) : await query;
+  }
+  return quest;
 }
 
 function questionsFromBody(raw) {
@@ -346,6 +370,27 @@ const updateQuestData = async (req, res, next) => {
       "quest_image_url",
       existingQuest.quest_image || ""
     );
+    delete itemDetails.questions;
+    delete itemDetails.quest_image_url;
+    delete itemDetails.reward_file_url;
+    delete itemDetails.reward_preview_url;
+    if (itemDetails.mythica_ID === "" || itemDetails.mythica_ID === "null") {
+      itemDetails.mythica_ID = existingQuest.mythica_ID || null;
+    } else if (
+      itemDetails.mythica_ID &&
+      !ObjectId.isValid(itemDetails.mythica_ID)
+    ) {
+      return apiResponse.badRequestResponse(res, "Invalid Mythica");
+    }
+    if (itemDetails.activity_id === "" || itemDetails.activity_id === "null") {
+      itemDetails.activity_id = null;
+    }
+    if (itemDetails.level_increase === "" || itemDetails.level_increase == null) {
+      itemDetails.level_increase = existingQuest.level_increase || 0;
+    }
+    if (itemDetails.description !== undefined) {
+      itemDetails.description = String(itemDetails.description || "").slice(0, 200);
+    }
     try {
       await assertUploadedStationImages(req);
       const newQuestImage =
@@ -635,8 +680,7 @@ const unlockQuestForUser = async (req, res, next) => {
 
     const quest_password = req.body.quest_password ?? parsedQr.quest_password;
 
-    const quest = await QuestModel.findOne({ qr_code: parsedQr.qr_code, status: 'active' })
-    .populate([
+    const quest = await findActiveQuestFromScan(parsedQr, [
       {
           path: 'mythica_ID', select: {
               creature_id: 1
@@ -757,11 +801,14 @@ const getQuestById = async (req, res, next) => {
     };
     if (quest.quest_group_id && req.user?.id) {
       const group = await QuestGroupModel.findById(quest.quest_group_id);
-      const valid = await getValidQuestGroupPurchase(req.user.id, quest.quest_group_id);
+      const paidGroup = group?.price_level && group.price_level !== "Free";
+      const valid = paidGroup
+        ? await getValidQuestGroupPurchase(req.user.id, quest.quest_group_id)
+        : { expiresAt: null };
       groupAccess = {
         quest_group_id: quest.quest_group_id,
-        needs_purchase: !valid,
-        is_purchased: !!valid,
+        needs_purchase: paidGroup ? !valid : false,
+        is_purchased: paidGroup ? !!valid : true,
         expires_at: valid?.expiresAt || null,
         group_package: group?.group_package || "Bronze",
         quest_group_name: group?.quest_group_name || null,
@@ -1638,12 +1685,18 @@ const scanQuestQRCode = async (req, res, next) => {
       );
     }
 
-    const questGroup = await QuestGroupModel.findOne({
-      qr_code: parsedData.qr_code,
-      status: "active",
-    });
+    const questGroup = parsedData.qr_code
+      ? await QuestGroupModel.findOne({
+          qr_code: parsedData.qr_code,
+          status: "active",
+        })
+      : null;
     if (questGroup) {
-      const valid = await getValidQuestGroupPurchase(req.user.id, questGroup._id);
+      const paidGroup =
+        questGroup.price_level && questGroup.price_level !== "Free";
+      const valid = paidGroup
+        ? await getValidQuestGroupPurchase(req.user.id, questGroup._id)
+        : { expiresAt: null };
       if (!valid) {
         return apiResponse.successResponseWithData(
           res,
@@ -1675,10 +1728,7 @@ const scanQuestQRCode = async (req, res, next) => {
       );
     }
 
-    const quest = await QuestModel.findOne({ 
-      qr_code: parsedData.qr_code, 
-      status: 'active' 
-    });
+    const quest = await findActiveQuestFromScan(parsedData);
 
     if (!quest) {
       return apiResponse.notFoundResponse(
@@ -1740,13 +1790,9 @@ const confirmQuestQRCode = async (req, res, next) => {
       );
     }
 
-    const quest = await QuestModel.findOne({ 
-      qr_code: parsedData.qr_code,
-      quest_password: password, 
-      status: 'active' 
-    });
+    const quest = await findActiveQuestFromScan(parsedData);
 
-    if (!quest) {
+    if (!quest || quest.quest_password !== password) {
       return apiResponse.notFoundResponse(
         res,
         "No quest found with this QR code"
@@ -1851,14 +1897,17 @@ const getQuestGroupPurchaseStatus = async (req, res, next) => {
     if (!group || group.status === "deleted") {
       return apiResponse.notFoundResponse(res, "Quest group not found");
     }
-    const valid = await getValidQuestGroupPurchase(req.user.id, id);
+    const paidGroup = group.price_level && group.price_level !== "Free";
+    const valid = paidGroup
+      ? await getValidQuestGroupPurchase(req.user.id, id)
+      : { expiresAt: null };
     return apiResponse.successResponseWithData(res, "Purchase status", {
       quest_group_id: group._id,
       quest_group_name: group.quest_group_name,
       group_package: group.group_package || "Bronze",
       qr_code: group.qr_code,
-      needs_purchase: !valid,
-      is_purchased: !!valid,
+      needs_purchase: paidGroup ? !valid : false,
+      is_purchased: paidGroup ? !!valid : true,
       expires_at: valid?.expiresAt || null,
     });
   } catch (err) {

@@ -4,6 +4,11 @@ const QuestPurchaseModel = require("../src/v1/models/questpurchases.model");
 const UserQuestGroupModel = require("../src/v1/models/userquestgroup.model");
 const apiResponse = require("./apiResponse");
 
+function isPaidGroup(group) {
+  const level = group?.price_level;
+  return Boolean(level && level !== "Free");
+}
+
 const PURCHASE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const purchaseExpiry = (fromDate) =>
@@ -55,6 +60,9 @@ const requireQuestGroupPurchase = async (req, res, quest, extra = {}) => {
   const group = await QuestGroupModel.findById(quest.quest_group_id);
   if (!group || group.status !== "active") {
     return apiResponse.ErrorResponse(res, "Quest group is not available");
+  }
+  if (!isPaidGroup(group)) {
+    return null;
   }
   const valid = await getValidQuestGroupPurchase(req.user.id, group._id);
   if (valid) {

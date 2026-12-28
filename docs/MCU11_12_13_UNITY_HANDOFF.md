@@ -437,7 +437,7 @@ Show the completion screen only when `rewarded` is true. Then “Collect reward�
 
 If `magic_book` is null, hide the spell-page card. `preview_url` can also be null when admin saved a PDF and no preview image. Show the title and the line “Now in your magic book” even without a preview. Title falls back to the adventure name when admin left the reward title empty.
 
-`level_increase` is already applied. Refresh `GET /api/v3/user/` after completion if the HUD shows level or Crypes.
+Mission and treasure hunt `level_increase` is applied once, when the last station is correct. Refresh `GET /api/v3/user/` after completion if the HUD shows level or Crypes.
 
 There is no v3 claim endpoint. Do not call the old claim APIs from the new completion screen.
 
@@ -528,9 +528,9 @@ Well-known files are published on the website and on the API host:
 
 They currently contain placeholders:
 
-- Android package `com.usquaresolution.mysticalcreatures`, empty SHA-256 list
-- Apple app id `TEAMID.com.usquaresolution.mysticalcreatures`
-- iOS store URL `https://apps.apple.com/app/id000000000`
+- Android package `com.usquaresolutions.mysticalcreatures`, with both release SHA-256 fingerprints
+- Apple app id `AS6W66D5G6.com.usquaresolutions.mysticalcreatures`
+- iOS store URL `https://apps.apple.com/app/id6717614238`
 
 App Links and Universal Links will not open the app until the client sends the real SHA-256 fingerprints, Apple Team ID, bundle id, and store URLs, and those values are deployed. Until then the in-app scanner still works.
 
@@ -581,7 +581,9 @@ Landing language is German when the browser language starts with `de`, otherwise
   "title": "Station 1",
   "description": "",
   "picture": "https://…/find.jpg",
-  "file_type": "image"
+  "file_type": "image",
+  "mythica_ID": 12,
+  "creature_name": "Funkel"
 }
 ```
 
@@ -615,7 +617,7 @@ Last station scanned too early: `"Complete the other stations before the last st
 Match is trim + case-insensitive. `"Stroh"`, `"STROH"` and `" stroh "` all match.
 
 Success: `{ "quest_id": "…", "has_password": true, "matched": true }`  
-Wrong: `"Incorrect password"`. Keep the typed word in the field and show the station-ticket wrong text.
+Wrong: HTTP 400 and `"Incorrect password"`. Keep the typed word in the field and show the station-ticket wrong text.
 
 The app never receives the stored password.
 
@@ -666,7 +668,7 @@ For a password quest, call `check_password` and only continue when `matched` is 
 
 The player must have unlocked the quest first. Otherwise: `"Please add quest to user first"`.
 
-The server marks the station done and, on the first completion, credits that quest’s XP, Crypes and `level_increase`.
+The server marks the station done and, on the first completion, credits that quest’s XP and Crypes. `level_increase` is credited for a single quest, and for a group only when the group completes. Group stations do not add level.
 
 Mycre rules:
 

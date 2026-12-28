@@ -193,7 +193,7 @@ const getActiveGroupV3 = async (req, res, next) => {
 
       const progress = await getGroupProgress(req.user.id, group._id);
       if (
-        progress.stations_total > 0 &&
+        progress.stations_total === 0 ||
         progress.stations_completed >= progress.stations_total
       ) {
         continue;
